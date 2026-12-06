@@ -1,0 +1,64 @@
+name: Build LyricSync
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.2.1"
+
+      - name: Look up the newest Fabric versions for 1.21.11
+        id: fabric
+        run: |
+          MC=1.21.11
+          YARN=$(curl -fsS "https://meta.fabricmc.net/v2/versions/yarn/$MC" | jq -r '.[0].version' || true)
+          LOADER=$(curl -fsS "https://meta.fabricmc.net/v2/versions/loader" | jq -r '[.[] | select(.stable==true)][0].version' || true)
+          API=$(curl -fsS "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml" \
+                | grep -o "<version>[^<]*+$MC</version>" | sed 's/<[^>]*>//g' | sort -V | tail -n1 || true)
+          ARGS=""
+          [ -n "$YARN" ] && [ "$YARN" != "null" ] && ARGS="$ARGS -Pyarn_mappings=$YARN"
+          [ -n "$LOADER" ] && [ "$LOADER" != "null" ] && ARGS="$ARGS -Ploader_version=$LOADER"
+          [ -n "$API" ] && ARGS="$ARGS -Pfabric_api_version=$API"
+          echo "Using:$ARGS"
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+
+      - name: Build the mod
+        run: gradle build --stacktrace ${{ steps.fabric.outputs.args }}
+
+      - name: Zip the browser extension
+        run: cd extension && zip -r ../LyricSync-Bridge-extension.zip . -x "*.DS_Store"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LyricSync-mod-jar
+          path: build/libs/*.jar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LyricSync-Bridge-extension
+          path: LyricSync-Bridge-extension.zip
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/libs/*.jar
+            LyricSync-Bridge-extension.zip
