@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "lyricsync",
+  "version": "${version}",
+  "name": "LyricSync",
+  "description": "Shows synced lyrics of whatever you are playing in your browser (YouTube, Spotify, SoundCloud and more) inside Minecraft, with a karaoke mode and a big customisation menu.",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.lyricsync.LyricSyncMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
